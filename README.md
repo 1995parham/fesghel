@@ -1,70 +1,56 @@
-<div align="center">
-    <h1>Fesghel</h1>
-    <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/1995parham/fesghel/ci.yaml?style=for-the-badge&logo=github">
-    <img alt="GitHub Created At" src="https://img.shields.io/github/created-at/1995parham/fesghel?style=for-the-badge&logo=github">
-</div>
+# fesghel
 
-## Introduction
+<p align="center">
+<img alt="fesghel: long links in, short links out. A shaggy dog holds a chain of two golden links in its mouth, and a panda behind it holds a very long chain." src=".github/assets/banner.webp" width="100%">
+</p>
 
-Here I am trying to implement a URL shortener with concepts that I use in Golang but this time in Rust.
-It uses MongoDB as its storage backend.
+[![ci](https://img.shields.io/github/actions/workflow/status/1995parham/fesghel/ci.yaml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=ci)](https://github.com/1995parham/fesghel/actions/workflows/ci.yaml)
+[![Rust 2024](https://img.shields.io/badge/rust-2024-F97316?style=flat-square&logo=rust&logoColor=white)](Cargo.toml)
+[![MongoDB](https://img.shields.io/badge/mongodb-47A248?style=flat-square&logo=mongodb&logoColor=white)](https://www.mongodb.com)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-FBBF24?style=flat-square)](LICENSE)
 
-## Prerequisites
+Fesghel (فسقل) makes long links short. I wrote it to learn how the things I do every day in Go look in Rust, so the code is small and full of comments that explain the language.
 
-- Rust (Edition 2024)
-- MongoDB
+- ✂️ **Short links.** Six random letters and digits, or a name you choose.
+- 🎓 **Made for reading.** The comments explain borrowing, traits, macros and the rest, right where the code uses them.
+- 📈 **Metrics included.** Prometheus can read the requests, the links and the database times at `/metrics`.
+- 🍃 **Small.** [Actix Web](https://actix.rs) in front, MongoDB behind.
 
-## Quick Start
+## Quick start
 
-1. Start MongoDB using Docker Compose:
+**1. Start it.** You need Rust and Docker; Docker runs MongoDB.
 
 ```bash
+git clone https://github.com/1995parham/fesghel.git
+cd fesghel
 docker compose up -d
-```
-
-2. Run the application:
-
-```bash
 cargo run
 ```
 
-The server will start on `http://0.0.0.0:1378`.
+**2. Shorten a link.** Leave out `name` to get a random one.
 
-## API
-
-### Health Check
-
-```http
-GET /healthz
+```bash
+curl -X POST http://127.0.0.1:1378/api/urls \
+  -H 'Content-Type: application/json' \
+  -d '{"url": "https://github.com/1995parham/fesghel", "name": "dog"}'
 ```
 
-Returns `200 OK` if the service is healthy.
+**3. Open it**: <http://127.0.0.1:1378/api/dog>.
 
-### Create Short URL
+## The API
 
-```http
-POST /api/urls
-Content-Type: application/json
+| Request | Answer |
+| --- | --- |
+| `POST /api/urls` | `200` with the key, `400` when the link is not valid, `409` when the name is taken |
+| `GET /api/{key}` | `307` to the long link, or `404` |
+| `GET /healthz` | `204` |
+| `GET /metrics` | the metrics, for Prometheus |
 
-{
-  "url": "https://example.com",
-  "name": "my-custom-key"  // optional, random key generated if omitted or "-"
-}
-```
+A link needs its `https://`: `example.com` alone is refused.
 
-**Response:** Returns the generated key as JSON string.
+## Settings
 
-### Redirect to Original URL
-
-```http
-GET /api/{key}
-```
-
-Redirects (307 Temporary Redirect) to the original URL, or returns 404 if not found.
-
-## Configuration
-
-Configuration is stored in `config/default.toml`:
+They are in [`config/default.toml`](config/default.toml). To change one on your computer, put it in a `settings.toml` next to `Cargo.toml`; it wins over the default.
 
 ```toml
 [server]
@@ -76,45 +62,39 @@ address = "mongodb://127.0.0.1:27017"
 name = "fesghel"
 ```
 
-## Docker
-
-Build and run using Docker:
+Environment variables work too: start with `FESGHEL_` and put two underscores between the levels.
 
 ```bash
-# Build the image
-docker build -t fesghel .
-
-# Run the container
-docker run -p 1378:1378 fesghel
+FESGHEL_SERVER__PORT=8000 cargo run
 ```
 
-The Dockerfile uses a multi-stage build with musl for a minimal scratch-based image.
+<details>
+<summary><b>Load test</b></summary>
 
-## Nomenclature
+[`k6/script.js`](k6/script.js) makes links and opens them, with ten users for 30 seconds:
 
-Fesghel is a name of the following haapoo 🐶:
-
-![haapoo](.github/assets/haapoo.jpg)
-
-## Load Testing
-
-As you can see response time in Rust is much better than Golang.
-
-```text
-    checks.....................: 99.60% ✓ 2988  ✗ 12
-    data_received..............: 1.9 MB 62 kB/s
-    data_sent..................: 516 kB 17 kB/s
-    group_duration.............: avg=346.67ms min=234.35µs med=141.88ms max=30.76s   p(90)=229.84ms p(95)=685.55ms
-    http_req_blocked...........: avg=21.66ms  min=0s       med=2µs      max=2.87s    p(90)=5µs      p(95)=24.09µs
-    http_req_connecting........: avg=8.24ms   min=0s       med=0s       max=2.33s    p(90)=0s       p(95)=0s
-    http_req_duration..........: avg=61.05ms  min=0s       med=14.22ms  max=605.39ms p(90)=169.05ms p(95)=194.65ms
-    http_req_receiving.........: avg=52.36µs  min=0s       med=39µs     max=13.13ms  p(90)=76µs     p(95)=99.04µs
-    http_req_sending...........: avg=24.95µs  min=0s       med=15µs     max=888µs    p(90)=46µs     p(95)=64µs
-    http_req_tls_handshaking...: avg=8.81ms   min=0s       med=0s       max=468.61ms p(90)=0s       p(95)=0s
-    http_req_waiting...........: avg=60.98ms  min=0s       med=14.15ms  max=605.26ms p(90)=168.95ms p(95)=194.42ms
-    http_reqs..................: 4000   129.987115/s
-    iteration_duration.........: avg=694.13ms min=131.95ms med=190.51ms max=30.77s   p(90)=748.75ms p(95)=1.51s
-    iterations.................: 1000   32.496779/s
-    vus........................: 100    min=100 max=100
-    vus_max....................: 100    min=100 max=100
+```bash
+k6 run k6/script.js
 ```
+
+An older run, with 100 users and 1,000 rounds, gave these numbers:
+
+| | |
+| --- | --- |
+| Requests | 4,000, about 130 each second |
+| Time for one request | 14 ms in the middle, 195 ms for 95% of them |
+| Checks passed | 99.6% |
+
+</details>
+
+## Who is Fesghel?
+
+This is Fesghel, the haapoo 🐶 behind the name, hard at work.
+
+<p align="center">
+<img alt="Fesghel, a shaggy brown dog, asleep on a step beside an open laptop." src=".github/assets/haapoo.jpg" width="60%">
+</p>
+
+## License
+
+[GPL-3.0](LICENSE). The illustration in the banner was made with an image model.
