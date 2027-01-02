@@ -38,7 +38,12 @@ impl Settings {
             .add_source(config::File::with_name("config/default"))
             // 2. Environment variables (FESGHEL_SERVER__PORT, etc.)
             // Double underscore `__` represents nesting in env vars.
-            .add_source(config::Environment::with_prefix("FESGHEL"))
+            .add_source(
+                config::Environment::with_prefix("FESGHEL")
+                    // Without it, the prefix would have to end with `__` too.
+                    .prefix_separator("_")
+                    .separator("__"),
+            )
             // 3. Optional local overrides (`.required(false)` won't fail if missing)
             .add_source(config::File::with_name("settings").required(false))
             // `build()` finalizes and returns Result<Config, Error>
